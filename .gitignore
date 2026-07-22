@@ -1,0 +1,22 @@
+# Environment files
+.env
+server/.env
+
+# Node.js
+node_modules/
+npm-debug.log*
+
+# SQLite database (generated at runtime)
+server/db/*.db
+server/db/*.db-journal
+server/db/*.db-wal
+server/db/*.db-shm
+
+# Build output
+dist/
+
+# OS / editor
+.DS_Store
+*.log
+.vscode/
+.idea/

@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    font-feature-settings: "ss01";
+  }
+  ::selection {
+    background-color: #E8893A;
+    color: #14201C;
+  }
+  *:focus-visible {
+    outline: 2px solid #E8893A;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .font-display {
+    font-family: "Outfit", sans-serif;
+  }
+}
+
+/* Leaflet dark-theme tweaks */
+.leaflet-container {
+  background: #1C2D26;
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+.leaflet-popup-content-wrapper {
+  background: #14201C;
+  color: #F6F0E4;
+  border-radius: 12px;
+}
+.leaflet-popup-tip {
+  background: #14201C;
+}
+.leaflet-control-zoom a {
+  background: #1C2D26 !important;
+  color: #F6F0E4 !important;
+  border-color: #283D33 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Donation flow animation (Landing hero) */
+@keyframes flow-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes flow-node-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes flow-dot-move {
+  to { offset-distance: 100%; }
+}
