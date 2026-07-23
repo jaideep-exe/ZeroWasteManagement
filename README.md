@@ -38,9 +38,9 @@ npm run dev:all
 This starts the frontend (Vite), the backend API, and the AI service stub
 together, with colored, labeled logs.
 
-- **Frontend:** http://localhost:5173
-- **Backend API:** http://localhost:5000
-- **AI service stub:** http://localhost:8000
+- **Frontend:** https://zero-waste-management-lime.vercel.app/
+- **Backend API:** https://zerowaste-mainbackend.onrender.com
+- **AI service stub:** https://zerowaste-backend-a2i7.onrender.com
 
 The SQLite database file is created automatically on first run at
 `server/db/zerowaste.db`, pre-seeded with demo accounts and listings — there

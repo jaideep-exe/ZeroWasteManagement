@@ -17,7 +17,7 @@ const server = http.createServer(app);
 
 const JWT_SECRET = process.env.JWT_SECRET || "dev_secret_change_in_production";
 const PORT = process.env.PORT || 5000;
-const AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://localhost:8000";
+const AI_SERVICE_URL = process.env.AI_SERVICE_URL || "https://zerowaste-backend-a2i7.onrender.com";
 
 // ─── Geocoding ──────────────────────────────────────────────────────────
 // Donations only collect a free-text address, so we resolve real coordinates
