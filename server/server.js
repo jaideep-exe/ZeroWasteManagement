@@ -18,6 +18,54 @@ const server = http.createServer(app);
 const JWT_SECRET = process.env.JWT_SECRET || "dev_secret_change_in_production";
 const PORT = process.env.PORT || 5000;
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://localhost:8000";
+
+// ─── Geocoding ──────────────────────────────────────────────────────────
+// Donations only collect a free-text address, so we resolve real coordinates
+// server-side. Nominatim (OpenStreetMap) is free and needs no API key, but
+// its usage policy requires a real identifying User-Agent and caps at
+// ~1 req/sec — fine for this app's traffic. If it's slow/unreachable, we
+// fall back to matching a known city name in the address text, and only
+// default to Varanasi's center as a last resort.
+const CITY_FALLBACKS = [
+  { keywords: ["lucknow"], lat: 26.8467, lng: 80.9462 },
+  { keywords: ["balrampur", "gonda"], lat: 27.4297, lng: 82.1780 },
+  { keywords: ["varanasi", "banaras", "kashi"], lat: 25.3176, lng: 82.9739 },
+];
+
+function cityFallback(address) {
+  const lower = (address || "").toLowerCase();
+  const match = CITY_FALLBACKS.find((c) => c.keywords.some((k) => lower.includes(k)));
+  const base = match || CITY_FALLBACKS[2]; // default Varanasi
+  // Small random jitter so multiple unresolved addresses in the same city
+  // don't all stack on the exact same point.
+  const jitter = () => (Math.random() - 0.5) * 0.02;
+  return { lat: base.lat + jitter(), lng: base.lng + jitter() };
+}
+
+async function geocodeAddress(address) {
+  if (!address) return cityFallback(address);
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(
+      `${address}, Uttar Pradesh, India`
+    )}`;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { "User-Agent": "ZeroWasteNetwork/1.0 (student project; contact: admin@zerowaste.org)" },
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return cityFallback(address);
+    const results = await res.json();
+    if (results?.[0]?.lat && results?.[0]?.lon) {
+      return { lat: Number(results[0].lat), lng: Number(results[0].lon) };
+    }
+    return cityFallback(address);
+  } catch (err) {
+    console.warn("[Geocode] Falling back to city match:", err.message);
+    return cityFallback(address);
+  }
+}
 const INTERNAL_API_KEY = process.env.INTERNAL_API_KEY || "dev_internal_key";
 
 // CORS: reflect any localhost/127.0.0.1 origin so Vite's dev port can shift (5173, 5174, ...)
@@ -181,7 +229,7 @@ app.get("/api/donations/:id", (req, res) => {
   res.json({ success: true, data: publicDonation(row) });
 });
 
-app.post("/api/donations", authMiddleware, requireRole("DONOR", "ADMIN"), (req, res) => {
+app.post("/api/donations", authMiddleware, requireRole("DONOR", "ADMIN"), async (req, res) => {
   const { title, description, quantity, unit, expiresAt, address, latitude, longitude } = req.body;
 
   if (!title || !quantity || !address) {
@@ -194,8 +242,15 @@ app.post("/api/donations", authMiddleware, requireRole("DONOR", "ADMIN"), (req, 
 
   const donor = db.prepare("SELECT * FROM users WHERE id = ?").get(req.user.id);
   const id = `don-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-  const lat = Number.isFinite(Number(latitude)) ? Number(latitude) : 25.3176;
-  const lng = Number.isFinite(Number(longitude)) ? Number(longitude) : 82.9739;
+
+  // Only trust client-supplied coordinates if both are actually present and finite
+  // (the web form never sends these — only the address text — so this resolves
+  // via real geocoding below for practically every request).
+  const hasClientCoords = Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude));
+  const { lat, lng } = hasClientCoords
+    ? { lat: Number(latitude), lng: Number(longitude) }
+    : await geocodeAddress(address);
+
   const expiry = expiresAt || new Date(Date.now() + 4 * 3600 * 1000).toISOString();
 
   db.prepare(`
@@ -436,6 +491,24 @@ setInterval(() => {
   io.emit("NEW_DONATION", { donation });
   console.log(`[Simulator] Broadcast: "${donation.title}"`);
 }, 45000);
+
+// Auto-expiry: every 30s, any AVAILABLE listing whose expiresAt has passed
+// moves to EXPIRED — no longer claimable, dropped out of the AVAILABLE view,
+// kept around under its own EXPIRED filter instead of being deleted outright.
+setInterval(() => {
+  const overdue = db
+    .prepare("SELECT id FROM donations WHERE status = 'AVAILABLE' AND expires_at < datetime('now')")
+    .all();
+  if (overdue.length === 0) return;
+
+  const markExpired = db.prepare("UPDATE donations SET status = 'EXPIRED' WHERE id = ?");
+  for (const { id } of overdue) {
+    markExpired.run(id);
+    const donation = publicDonation(db.prepare("SELECT * FROM donations WHERE id = ?").get(id));
+    io.emit("DONATION_STATUS_UPDATE", { donation });
+  }
+  console.log(`[Expiry] Moved ${overdue.length} listing(s) to EXPIRED`);
+}, 30000);
 
 server.listen(PORT, () => {
   console.log(`[Server] ZeroWaste API running at http://localhost:${PORT}`);

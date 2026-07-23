@@ -56,6 +56,12 @@ export function useDonations(statusFilter = "ALL") {
           next = next.map((d) => (d.id === payload.donation.id ? payload.donation : d));
         }
       }
+      // A live status change (e.g. AVAILABLE -> EXPIRED, or -> CLAIMED) can make
+      // an item no longer belong on the tab currently being viewed — drop it
+      // instead of leaving a stale/mislabeled card sitting there.
+      if (statusFilter !== "ALL") {
+        next = next.filter((d) => d.status === statusFilter);
+      }
       // Re-sort: available first, then newest — same rule the backend applies.
       return next.sort((a, b) => {
         if (a.status === "AVAILABLE" && b.status !== "AVAILABLE") return -1;

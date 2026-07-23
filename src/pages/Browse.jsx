@@ -7,7 +7,7 @@ import { useToast } from "../context/ToastContext.jsx";
 import DonationCard from "../components/DonationCard.jsx";
 import DonationMap from "../components/DonationMap.jsx";
 
-const FILTERS = ["ALL", "AVAILABLE", "CLAIMED", "COMPLETED"];
+const FILTERS = ["ALL", "AVAILABLE", "CLAIMED", "COMPLETED", "EXPIRED"];
 
 export default function Browse() {
   const [filter, setFilter] = useState("AVAILABLE");
